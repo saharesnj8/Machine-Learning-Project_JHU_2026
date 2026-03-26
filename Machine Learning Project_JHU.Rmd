@@ -1,0 +1,179 @@
+---
+title: "Machine Learning Project_JHU"
+author: "Zahra Esmaeilinezhad"
+date: "2026-03-26"
+output: html_document
+---
+
+ ## 1. Background
+  
+  Using wearable devices such as Jawbone Up, Nike FuelBand, and Fitbit, it is possible to collect large amounts of personal activity data. In this project, we aim to predict how well participants performed barbell lifts using accelerometer data.
+
+The outcome variable is **classe**, which indicates the manner in which the exercise was performed.
+
+ 
+  ## 2. Load Libraries and Data
+  
+library(caret)
+library(ggplot2)
+library(randomForest)
+
+```{r}
+
+set.seed(123)
+
+trainUrl <- "https://d396qusza40orc.cloudfront.net/predmachlearn/pml-training.csv"
+testUrl  <- "https://d396qusza40orc.cloudfront.net/predmachlearn/pml-testing.csv"
+
+train <- read.csv(trainUrl, na.strings = c("NA", ""))
+test  <- read.csv(testUrl, na.strings = c("NA", ""))
+
+dim(train)
+dim(test)
+colnames(train)
+```
+
+
+**Explanation:**  
+  I load the datasets and check their dimensions to understand the size and structure of the data.
+
+
+## 3. Data Cleaning
+
+```{r}
+# Remove columns with too many missing values
+naCols <- colSums(is.na(train)) > 0.95
+train_clean <- train[, !naCols]
+test_clean  <- test[, !naCols]
+
+dim(train_clean)
+dim(test_clean)
+```
+
+**Explanation:**  
+  Columns with more than 95% missing values are removed because they do not provide useful information for prediction.
+
+---
+  
+  ```{r}
+# Remove non-predictive columns (IDs, timestamps)
+train_clean <- train_clean[, -(1:5)]
+test_clean  <- test_clean[, -(1:5)]
+
+dim(train_clean)
+dim(test_clean)
+```
+
+**Explanation:**  
+  The first few columns contain identifiers and timestamps, which are not useful predictors and may lead to overfitting.
+
+```{r}
+# Convert outcome to factor
+train_clean$classe <- as.factor(train_clean$classe)
+
+train_clean$classe
+class(train_clean$classe)
+
+table(train_clean$classe)
+barplot(table(train_clean$classe), main="Classe Distribution", col="skyblue")
+```
+
+  ## 4. Data Visualisation to see how they they are correlated, distributed, etc.
+
+# Data matricx correlation
+
+```{r}
+numericVars <- sapply(train_clean, is.numeric)
+corMatrix <- cor(train_clean[, numericVars])
+corMatrix
+
+```
+**Explanation:** 
+A correlation matrix shows linear relationships between numeric variables to identify highly correlated predictors and see patterns in the data
+
+
+---
+
+  ## 5. Data Partitioning
+  
+  ```{r}
+
+inTrain <- createDataPartition(train_clean$classe, p = 0.7, list = FALSE)
+
+trainSet <- train_clean[inTrain, ]
+valSet   <- train_clean[-inTrain, ]
+
+```
+
+**Explanation:**  
+  I split the data into training (70%) and validation (30%) sets to estimate out-of-sample performance.
+
+
+---
+
+  ## 6. Model Training (Random Forest)
+  
+  ```{r}
+fitControl <- trainControl(method = "cv", number = 5)
+
+rfModel <- train(
+  classe ~ ., 
+  data = trainSet,
+  method = "rf",
+  trControl = fitControl
+)
+
+rfModel
+rfModel$finalModel
+
+getTree(rfModel$finalModel, k = 2)
+
+```
+
+**Explanation:**  
+  I use a Random Forest model because it performs well with high-dimensional data and nonlinear relationships.  
+5-fold cross-validation is used to reduce overfitting.
+
+---
+  
+  ## 7. Model Evaluation
+  
+  ```{r}
+valPred <- predict(rfModel, valSet)
+
+cm <- confusionMatrix(valPred, valSet$classe)
+cm
+```
+
+```{r}
+accuracy <- cm$overall["Accuracy"]
+error <- 1 - accuracy
+
+accuracy
+error
+```
+
+**Explanation:**  
+  - Accuracy measures how well the model predicts correct classes  
+- Out-of-sample error = 1 − accuracy  
+
+---
+
+  ## 8. Prediction on Test Data
+  
+  ```{r}
+testPred <- predict(rfModel, test_clean)
+testPred
+```
+
+**Explanation:**  
+  I apply the trained model to the test dataset to generate predictions for submission.
+
+---
+
+  ## 9. Conclusion
+  
+  The Random Forest model achieved high accuracy (approximately 99%) with a very low out-of-sample error. This indicates that the model generalizes well to unseen data. The use of cross-validation and data cleaning contributed to the strong performance.
+
+
+
